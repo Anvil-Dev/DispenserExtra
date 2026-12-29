@@ -43,10 +43,8 @@ public final class ChunkLoaderManager {
     public static final TicketController TICKET_CONTROLLER = new TicketController(
         DispenserExtra.id("block_chunkloader"),
         (level, ticketHelper) -> {
-            if (!DispenserExtraServerRules.flowerPotChunkLoading) {
-                ticketHelper.getBlockTickets().keySet().forEach(ticketHelper::removeAllTickets);
-                return;
-            }
+            // Validate strictly by block state rather than the rule flag, since world rules may not
+            // have loaded yet when chunks/tickets are validated during world startup.
             for (BlockPos pos : ticketHelper.getBlockTickets().keySet()) {
                 if (!level.getBlockState(pos).is(Blocks.POTTED_WITHER_ROSE)) {
                     ticketHelper.removeAllTickets(pos);
@@ -115,21 +113,25 @@ public final class ChunkLoaderManager {
     }
 
     private static void onRightClickBlock(@NotNull PlayerInteractEvent.RightClickBlock event) {
+        if (event.isCanceled()) {
+            return;
+        }
         if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
         BlockPos pos = event.getPos();
         BlockState state = level.getBlockState(pos);
 
-        if (DispenserExtraServerRules.bellBlockChunkLoader && state.getBlock() instanceof BellBlock) {
+        if (DispenserExtraServerRules.bellBlockChunkLoader && state.getBlock() instanceof BellBlock && !event.getEntity().isShiftKeyDown()) {
             activateTimedLoader(level, pos);
         }
-        if (DispenserExtraServerRules.flowerPotChunkLoading) {
+        if (DispenserExtraServerRules.flowerPotChunkLoading && !event.getEntity().isShiftKeyDown()) {
             if (state.is(Blocks.FLOWER_POT) && event.getItemStack().is(Blocks.WITHER_ROSE.asItem())) {
                 activatePersistentPot(level, pos);
-            } else if (state.is(Blocks.POTTED_WITHER_ROSE)) {
-                deactivatePersistentPot(level, pos);
             }
+            // Do not prematurely deactivate a potted Wither Rose here: right-clicking while sneaking,
+            // holding another item, or with a canceled interaction does not remove the flower.
+            // Removal is handled cleanly by onBlockBreak and the per-tick block-state check in onServerTickPost.
         }
     }
 
@@ -196,7 +198,7 @@ public final class ChunkLoaderManager {
         }
     }
 
-    private static void activatePersistentPot(@NotNull ServerLevel level, @NotNull BlockPos pos) {
+    public static void activatePersistentPot(@NotNull ServerLevel level, @NotNull BlockPos pos) {
         BlockPos anchor = pos.immutable();
         int radius = DispenserExtraServerRules.chunkLoaderRadius;
         Map<BlockPos, Integer> dimMap = PERSISTENT_POTS.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>());

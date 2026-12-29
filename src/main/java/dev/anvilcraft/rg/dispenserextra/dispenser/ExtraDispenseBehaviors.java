@@ -2,6 +2,7 @@ package dev.anvilcraft.rg.dispenserextra.dispenser;
 
 import com.mojang.serialization.MapCodec;
 import dev.anvilcraft.rg.dispenserextra.DispenserExtraServerRules;
+import dev.anvilcraft.rg.dispenserextra.chunkloader.ChunkLoaderManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.dispenser.BlockSource;
@@ -281,9 +282,14 @@ public final class ExtraDispenseBehaviors {
         InteractionResult result = state.useItemOn(stack, level, fakePlayer, InteractionHand.MAIN_HAND, hit);
         ItemStack remaining = fakePlayer.getItemInHand(InteractionHand.MAIN_HAND);
         fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        return result.consumesAction()
-            ? DispenseBehavior.DispenseResult.success(remaining)
-            : DispenseBehavior.DispenseResult.failure();
+        if (result.consumesAction()) {
+            if (DispenserExtraServerRules.flowerPotChunkLoading
+                && level.getBlockState(targetPos).is(Blocks.POTTED_WITHER_ROSE)) {
+                ChunkLoaderManager.activatePersistentPot(level, targetPos);
+            }
+            return DispenseBehavior.DispenseResult.success(remaining);
+        }
+        return DispenseBehavior.DispenseResult.failure();
     }
 
     private static DispenseBehavior.DispenseResult tryUseCauldron(BlockSource source, ItemStack stack) {
@@ -336,9 +342,14 @@ public final class ExtraDispenseBehaviors {
         InteractionResult result = state.useItemOn(stack, level, fakePlayer, InteractionHand.MAIN_HAND, hit);
         ItemStack remaining = fakePlayer.getItemInHand(InteractionHand.MAIN_HAND);
         fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        return result.consumesAction()
-            ? DispenseBehavior.DispenseResult.success(remaining)
-            : DispenseBehavior.DispenseResult.failure();
+        if (result.consumesAction()) {
+            if (DispenserExtraServerRules.flowerPotChunkLoading
+                && level.getBlockState(targetPos).is(Blocks.POTTED_WITHER_ROSE)) {
+                ChunkLoaderManager.activatePersistentPot(level, targetPos);
+            }
+            return DispenseBehavior.DispenseResult.success(remaining);
+        }
+        return DispenseBehavior.DispenseResult.failure();
     }
 
     private static DispenseBehavior.DispenseResult tryFillMinecart(BlockSource source, ItemStack stack) {
